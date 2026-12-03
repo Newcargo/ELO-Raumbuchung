@@ -419,7 +419,7 @@ const I18N = {
   }
 };
 
-const APP_VERSION = "1.15.1";
+const APP_VERSION = "1.15.2";
 
 function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
 function t(key){ const v = (I18N[state.uiLang]||I18N.de)[key]; return v !== undefined ? v : key; }
@@ -475,6 +475,21 @@ function withTimeout(promise, ms){
 }
 function safeParseArray(str){ try{ const v = JSON.parse(str); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
 
+// Holt ALLE Buchungen seitenweise (PostgREST liefert pro Abfrage max. ~1000 Zeilen, ohne Fehlermeldung)
+async function fetchAllBookings(){
+  const PAGE = 500;
+  let all = [];
+  for(let from = 0; ; from += PAGE){
+    const { data, error } = await sbClient.from('bookings').select('*')
+      .order('date').order('id').range(from, from + PAGE - 1);
+    if(error) return { error };
+    all = all.concat(data || []);
+    if(!data || data.length < PAGE) break;
+    if(from > 100000) break; // Sicherheitsnetz
+  }
+  return { data: all };
+}
+
 async function loadData(){
   render(); // show "Laden…" immediately instead of a blank/black screen
   const LOAD_TIMEOUT = 8000;
@@ -482,7 +497,7 @@ async function loadData(){
   try{
     const [roomsRes, bookingsRes, settingsRes, sessionRes] = await Promise.all([
       withTimeout(sbClient.from('rooms').select('*').order('name'), LOAD_TIMEOUT).catch(e=>({error:e})),
-      withTimeout(sbClient.from('bookings').select('*'), LOAD_TIMEOUT).catch(e=>({error:e})),
+      withTimeout(fetchAllBookings(), 20000).catch(e=>({error:e})),
       withTimeout(sbClient.from('app_settings').select('data').eq('id',1).single(), LOAD_TIMEOUT).catch(e=>({error:e})),
       withTimeout(sbClient.auth.getSession(), LOAD_TIMEOUT).catch(()=>({data:{session:null}})),
     ]);
