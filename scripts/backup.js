@@ -15,11 +15,11 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
   process.exit(1);
 }
 
-function fetchPage(table, from, to) {
+function fetchPage(table, offset, limit) {
   return new Promise((resolve, reject) => {
-    const url = `${SUPABASE_URL}/rest/v1/${table}?select=*&order=${table === 'app_settings' ? 'id' : table === 'rooms' ? 'id' : 'date,id'}`;
-    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Range: `${from}-${to}`, 'Range-Unit': 'items' };
-    https.get(url, { headers }, (res) => {
+    const orderBy = table === 'bookings' ? 'date,id' : 'id';
+    const url = `${SUPABASE_URL}/rest/v1/${table}?select=*&order=${orderBy}&limit=${limit}&offset=${offset}`;
+    https.get(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }, (res) => {
       let data = '';
       res.on('data', (chunk) => { data += chunk; });
       res.on('end', () => {
@@ -38,7 +38,7 @@ async function fetchTable(table) {
   const PAGE = 500;
   let all = [];
   for (let from = 0; ; from += PAGE) {
-    const rows = await fetchPage(table, from, from + PAGE - 1);
+    const rows = await fetchPage(table, from, PAGE);
     all = all.concat(rows);
     if (rows.length < PAGE) break;
   }
