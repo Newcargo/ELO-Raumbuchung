@@ -2,21 +2,27 @@ name: Nightly Supabase Backup
 
 on:
   schedule:
-    # 02:00 UTC ≈ 03:00 Swiss time (CET, winter) / 04:00 (CEST, summer — GitHub
-    # cron does not adjust for daylight saving, so this drifts by 1h in summer)
-    - cron: '0 2 * * *'
-  workflow_dispatch: {}   # lets you also trigger a backup manually from the Actions tab
+    - cron: '0 2 * * *'   # 02:00 UTC = ca. 03:00 Winter / 04:00 Sommer (Schweiz)
+  workflow_dispatch:       # manuell startbar
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false
 
 jobs:
   backup:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Run backup script
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run backup
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
@@ -25,13 +31,21 @@ jobs:
       - name: Keep only the last 60 backups
         run: |
           cd backups
-          ls -1t backup-*.json | tail -n +61 | xargs -r rm --
-          cd ..
+          ls -1 backup-*.json | sort | head -n -60 | xargs -r rm --
 
       - name: Commit and push backup
         run: |
           git config user.name "backup-bot"
           git config user.email "backup-bot@users.noreply.github.com"
-          git add backups/
-          git diff --quiet --cached || git commit -m "Automated backup $(date -u +'%Y-%m-%d %H:%M UTC')"
-          git push
+          git add -A backups
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "Automated backup $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            echo "Push failed (attempt $i), retrying..."
+            sleep 5
+          done
+          exit 1
