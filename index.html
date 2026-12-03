@@ -302,7 +302,7 @@ const I18N = {
     noBookings: "Keine Buchungen für diesen Raum.", pickRoom: "Raum wählen",
     savedOk: "Gespeichert.", bookedOk: "Buchung erstellt.", cancelledOk: "Buchung storniert.",
     conflict: "Dieser Zeitraum ist bereits belegt.", durationInvalid: "Die Dauer entspricht nicht den Buchungsregeln.", outsideHours: "Diese Zeit liegt ausserhalb der Öffnungszeiten.", endBeforeStart: "Die Endzeit muss nach der Startzeit liegen. Prüfe bei 12-Stunden-Anzeige AM/PM (12:00 AM = Mitternacht, 12:00 PM = Mittag).",
-    conflictRace: "Dieser Zeitraum wurde soeben von jemand anderem gebucht. Bitte Ansicht aktualisieren und einen anderen Zeitraum wählen.",
+    seriesCount: "{n} Termine ({first} – {last})", seriesOne: "1 Termin", seriesConflicts: "{k} davon belegt: {list}", skipConflicts: "Belegte Termine auslassen und den Rest buchen", bookedSkipped: "Gebucht. {k} Termine ausgelassen (belegt): {list}", allConflict: "Alle Termine dieser Serie sind belegt.", conflictRace: "Dieser Zeitraum wurde soeben von jemand anderem gebucht. Bitte Ansicht aktualisieren und einen anderen Zeitraum wählen.",
     fillRequired: "Bitte alle Pflichtfelder ausfüllen.", scanHint: "Scannen für direkte Buchung dieses Raums",
     printAll: "Alle drucken", addCompany: "Firma hinzufügen", removeRoomConfirm: "Raum wirklich löschen? Bestehende Buchungen bleiben erhalten.",
     ruagOnly: "Nur für RUAG buchbar", ruagOnlyBadge: "RUAG intern", ruagOnlyHint: "Dieser Raum kann nur mit Firma \"RUAG\" gebucht werden.", ruagOnlyBlock: "Dieser Raum ist nur für RUAG-Mitarbeitende buchbar.",
@@ -356,7 +356,7 @@ const I18N = {
     noBookings: "No bookings for this room.", pickRoom: "Select room",
     savedOk: "Saved.", bookedOk: "Booking created.", cancelledOk: "Booking cancelled.",
     conflict: "This time slot is already booked.", durationInvalid: "The duration doesn't match the booking rules.", outsideHours: "This time is outside opening hours.", endBeforeStart: "End time must be after the start time. If your clock shows AM/PM, double-check it (12:00 AM = midnight, 12:00 PM = noon).",
-    conflictRace: "This time slot was just booked by someone else. Please refresh and pick a different time.",
+    seriesCount: "{n} bookings ({first} – {last})", seriesOne: "1 booking", seriesConflicts: "{k} of them already taken: {list}", skipConflicts: "Skip taken slots and book the rest", bookedSkipped: "Booked. {k} slots skipped (already taken): {list}", allConflict: "All slots of this series are already taken.", conflictRace: "This time slot was just booked by someone else. Please refresh and pick a different time.",
     fillRequired: "Please fill in all required fields.", scanHint: "Scan to book this room directly",
     printAll: "Print all", addCompany: "Add company", removeRoomConfirm: "Really delete this room? Existing bookings are kept.",
     ruagOnly: "RUAG-only room", ruagOnlyBadge: "RUAG internal", ruagOnlyHint: "This room can only be booked with company \"RUAG\".", ruagOnlyBlock: "This room can only be booked by RUAG staff.",
@@ -410,7 +410,7 @@ const I18N = {
     noBookings: "Aucune réservation pour cette salle.", pickRoom: "Choisir une salle",
     savedOk: "Enregistré.", bookedOk: "Réservation créée.", cancelledOk: "Réservation annulée.",
     conflict: "Ce créneau est déjà réservé.", durationInvalid: "La durée ne respecte pas les règles de réservation.", outsideHours: "Cette heure est en dehors des heures d'ouverture.", endBeforeStart: "L'heure de fin doit être après l'heure de début. Vérifiez AM/PM si votre horloge l'affiche (12:00 AM = minuit, 12:00 PM = midi).",
-    conflictRace: "Ce créneau vient d'être réservé par quelqu'un d'autre. Merci d'actualiser et de choisir un autre horaire.",
+    seriesCount: "{n} réservations ({first} – {last})", seriesOne: "1 réservation", seriesConflicts: "dont {k} déjà occupées : {list}", skipConflicts: "Ignorer les créneaux occupés et réserver le reste", bookedSkipped: "Réservé. {k} créneaux ignorés (occupés) : {list}", allConflict: "Tous les créneaux de cette série sont occupés.", conflictRace: "Ce créneau vient d'être réservé par quelqu'un d'autre. Merci d'actualiser et de choisir un autre horaire.",
     fillRequired: "Veuillez remplir tous les champs obligatoires.", scanHint: "Scanner pour réserver directement cette salle",
     printAll: "Tout imprimer", addCompany: "Ajouter une entreprise", removeRoomConfirm: "Vraiment supprimer cette salle ? Les réservations existantes sont conservées.",
     ruagOnly: "Salle réservée à RUAG", ruagOnlyBadge: "RUAG interne", ruagOnlyHint: "Cette salle ne peut être réservée qu'avec l'entreprise \"RUAG\".", ruagOnlyBlock: "Cette salle ne peut être réservée que par le personnel RUAG.",
@@ -419,7 +419,7 @@ const I18N = {
   }
 };
 
-const APP_VERSION = "1.15.2";
+const APP_VERSION = "1.16.0";
 
 function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
 function t(key){ const v = (I18N[state.uiLang]||I18N.de)[key]; return v !== undefined ? v : key; }
@@ -679,7 +679,7 @@ function toast(msg, isErr){
   el.className = 'toast' + (isErr?' err':'');
   el.textContent = msg;
   root.appendChild(el);
-  setTimeout(()=>el.remove(), 3200);
+  setTimeout(()=>el.remove(), msg.length > 80 ? 8000 : 3200);
 }
 
 /* ---------------- Render root ---------------- */
@@ -1186,7 +1186,8 @@ function openBookingModal(roomId, dateStr, startMin){
         <div class="field" id="weeksField" style="display:none;">
           <label>${t('weeks')}</label>
           <input type="number" id="bWeeks" min="1" max="104" value="4">
-        </div>` : ''}
+        </div>
+        <div class="hint" id="seriesPreview" data-skip="0" style="display:none;font-size:13px;margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;"></div>` : ''}
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="cancelModal">${t('cancel')}</button>
@@ -1202,12 +1203,17 @@ function openBookingModal(roomId, dateStr, startMin){
     document.getElementById('intervalField').style.display = show;
     document.getElementById('weekdaysField').style.display = show;
     document.getElementById('weeksField').style.display = show;
+    updateSeriesPreview(roomId);
   };
+  ['bDate','bStart','bEnd','bInterval','bWeeks'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el){ el.oninput = ()=>updateSeriesPreview(roomId); el.onchange = ()=>updateSeriesPreview(roomId); }
+  });
   // default-select the weekday of the initially chosen date
   const startWeekday = parseDate(dateStr).getDay();
   document.querySelectorAll('.wd-btn').forEach(btn=>{
     if(parseInt(btn.getAttribute('data-day'))===startWeekday) btn.classList.add('active');
-    btn.onclick = ()=> btn.classList.toggle('active');
+    btn.onclick = ()=>{ btn.classList.toggle('active'); updateSeriesPreview(roomId); };
   });
 
   document.getElementById('closeModal').onclick = closeModal;
@@ -1238,6 +1244,68 @@ function showConfirm(message, onConfirm){
 }
 
 function overlaps(aStart,aEnd,bStart,bEnd){ return aStart < bEnd && bStart < aEnd; }
+
+function fmtShort(dStr){ const [y,m,d] = dStr.split('-'); return `${parseInt(d)}.${parseInt(m)}.${y}`; }
+function fmtDateList(list){ const shown = list.slice(0,6).map(fmtShort).join(', '); return list.length>6 ? shown+' …' : shown; }
+
+function computeSeriesDates(date, recurring, weeks, intervalWeeks){
+  const datesToBook = [date];
+  if(!recurring) return datesToBook;
+  const selectedDays = Array.from(document.querySelectorAll('.wd-btn.active')).map(b=>parseInt(b.getAttribute('data-day')));
+  const days = selectedDays.length ? selectedDays : [parseDate(date).getDay()];
+  const startD = parseDate(date);
+  const startWeekStart = startOfWeek(startD);
+  const totalDays = weeks * 7;
+  datesToBook.length = 0;
+  for(let i=0; i<totalDays; i++){
+    const d = addDays(startD, i);
+    if(!days.includes(d.getDay())) continue;
+    const dWeekStart = startOfWeek(d);
+    const weeksDiff = Math.round((dWeekStart - startWeekStart) / (7*24*60*60*1000));
+    if(weeksDiff % intervalWeeks === 0) datesToBook.push(fmtDate(d));
+  }
+  if(!datesToBook.length) datesToBook.push(date);
+  return datesToBook;
+}
+
+function findConflictDates(roomId, dates, startM, endM){
+  const buf = state.settings.bufferMinutes||0;
+  return dates.filter(dStr=> state.bookings.some(b=>{
+    if(b.roomId!==roomId || b.date!==dStr) return false;
+    return overlaps(startM-buf, endM+buf, timeToMin(b.startTime), timeToMin(b.endTime));
+  }));
+}
+
+function readSeriesInputs(){
+  const g = id=>document.getElementById(id);
+  const recurring = g('bRecurring') ? g('bRecurring').checked : false;
+  const weeks = g('bWeeks') ? parseInt(g('bWeeks').value)||1 : 1;
+  const intervalWeeks = g('bInterval') ? Math.max(1, parseInt(g('bInterval').value)||1) : 1;
+  return { recurring, weeks, intervalWeeks };
+}
+
+function updateSeriesPreview(roomId){
+  const box = document.getElementById('seriesPreview');
+  if(!box) return;
+  const { recurring, weeks, intervalWeeks } = readSeriesInputs();
+  const date = document.getElementById('bDate').value;
+  if(!recurring || !date){ box.style.display='none'; return; }
+  const dates = computeSeriesDates(date, true, weeks, intervalWeeks);
+  const start = document.getElementById('bStart').value, end = document.getElementById('bEnd').value;
+  let conflicts = [];
+  if(start && end && timeToMin(end) > timeToMin(start)) conflicts = findConflictDates(roomId, dates, timeToMin(start), timeToMin(end));
+  const head = dates.length===1 ? t('seriesOne')
+    : t('seriesCount').replace('{n}', dates.length).replace('{first}', fmtShort(dates[0])).replace('{last}', fmtShort(dates[dates.length-1]));
+  let html = `<div>${escapeHtml(head)}</div>`;
+  if(conflicts.length){
+    html += `<div style="color:var(--amber);margin-top:4px;">${escapeHtml(t('seriesConflicts').replace('{k}', conflicts.length).replace('{list}', fmtDateList(conflicts)))}</div>`;
+    html += `<div class="checkbox-row" style="margin-top:8px;"><input type="checkbox" id="bSkipConflicts" ${box.dataset.skip==='1'?'checked':''}><label style="margin:0;text-transform:none;font-size:13px;color:var(--text);" for="bSkipConflicts">${escapeHtml(t('skipConflicts'))}</label></div>`;
+  }
+  box.innerHTML = html;
+  box.style.display = 'block';
+  const sk = document.getElementById('bSkipConflicts');
+  if(sk) sk.onchange = ()=>{ box.dataset.skip = sk.checked ? '1' : '0'; };
+}
 
 async function submitBooking(roomId){
   const s = state.settings;
@@ -1273,31 +1341,16 @@ async function submitBooking(roomId){
     toast(`${t('outsideHours')} (${s.openStart}–${s.openEnd})`, true); return;
   }
 
-  const datesToBook = [date];
-  if(recurring){
-    const selectedDays = Array.from(document.querySelectorAll('.wd-btn.active')).map(b=>parseInt(b.getAttribute('data-day')));
-    const days = selectedDays.length ? selectedDays : [parseDate(date).getDay()];
-    const startD = parseDate(date);
-    const startWeekStart = startOfWeek(startD);
-    const totalDays = weeks * 7;
-    datesToBook.length = 0;
-    for(let i=0; i<totalDays; i++){
-      const d = addDays(startD, i);
-      if(!days.includes(d.getDay())) continue;
-      const dWeekStart = startOfWeek(d);
-      const weeksDiff = Math.round((dWeekStart - startWeekStart) / (7*24*60*60*1000));
-      if(weeksDiff % intervalWeeks === 0) datesToBook.push(fmtDate(d));
-    }
-    if(!datesToBook.length) datesToBook.push(date);
-  }
-
-  const buf = s.bufferMinutes||0;
-  for(const dStr of datesToBook){
-    const conflict = state.bookings.some(b=>{
-      if(b.roomId!==roomId || b.date!==dStr) return false;
-      return overlaps(startM-buf, endM+buf, timeToMin(b.startTime), timeToMin(b.endTime));
-    });
-    if(conflict){ toast(`${t('conflict')} (${dStr})`, true); return; }
+  let datesToBook = computeSeriesDates(date, recurring, weeks, intervalWeeks);
+  const conflictDates = findConflictDates(roomId, datesToBook, startM, endM);
+  let skippedDates = [];
+  if(conflictDates.length){
+    const skipBox = document.getElementById('bSkipConflicts');
+    const skip = recurring && datesToBook.length > 1 && skipBox && skipBox.checked;
+    if(!skip){ toast(`${t('conflict')} (${fmtDateList(conflictDates)})`, true); return; }
+    skippedDates = conflictDates;
+    datesToBook = datesToBook.filter(d=>!conflictDates.includes(d));
+    if(!datesToBook.length){ toast(t('allConflict'), true); return; }
   }
 
   const seriesId = datesToBook.length > 1 ? uid() : null;
@@ -1313,7 +1366,8 @@ async function submitBooking(roomId){
   render();
   insertBookings(newBookings).then(ok=>{
     if(ok){
-      toast(t('bookedOk'));
+      if(skippedDates.length) toast(t('bookedSkipped').replace('{k}', skippedDates.length).replace('{list}', fmtDateList(skippedDates)));
+      else toast(t('bookedOk'));
     } else {
       const newIds = new Set(newBookings.map(b=>b.id));
       state.bookings = state.bookings.filter(b=>!newIds.has(b.id));
