@@ -15,10 +15,11 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
   process.exit(1);
 }
 
-function fetchTable(table) {
+function fetchPage(table, from, to) {
   return new Promise((resolve, reject) => {
-    const url = `${SUPABASE_URL}/rest/v1/${table}?select=*`;
-    https.get(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }, (res) => {
+    const url = `${SUPABASE_URL}/rest/v1/${table}?select=*&order=${table === 'app_settings' ? 'id' : table === 'rooms' ? 'id' : 'date,id'}`;
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Range: `${from}-${to}`, 'Range-Unit': 'items' };
+    https.get(url, { headers }, (res) => {
       let data = '';
       res.on('data', (chunk) => { data += chunk; });
       res.on('end', () => {
@@ -30,6 +31,18 @@ function fetchTable(table) {
       });
     }).on('error', reject);
   });
+}
+
+// Holt alle Zeilen seitenweise (PostgREST kappt sonst still bei ca. 1000 Zeilen)
+async function fetchTable(table) {
+  const PAGE = 500;
+  let all = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = await fetchPage(table, from, from + PAGE - 1);
+    all = all.concat(rows);
+    if (rows.length < PAGE) break;
+  }
+  return all;
 }
 
 // Same field mapping as the app (mapRoomFromDb / mapBookingFromDb in index.html)
